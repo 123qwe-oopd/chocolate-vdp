@@ -1,0 +1,2380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>巧克力包装可变数据 3D 成品展示与采集系统</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+    background: #f4f1ec;
+    color: #2b211a;
+  }
+  header {
+    background: linear-gradient(135deg, #2b1d16, #6b4a2e);
+    color: #fff;
+    padding: 22px 20px;
+  }
+  header h1 { margin: 0 0 8px; font-size: 22px; letter-spacing: 1px; }
+  header p { margin: 0; font-size: 13px; opacity: .88; line-height: 1.7; }
+
+  main {
+    max-width: 1320px;
+    margin: 18px auto;
+    padding: 0 16px 60px;
+    display: grid;
+    grid-template-columns: 1.05fr .95fr;
+    gap: 18px;
+  }
+  .panel {
+    background: #fff;
+    border-radius: 14px;
+    padding: 18px 20px;
+    box-shadow: 0 8px 24px rgba(43,33,26,.08);
+    border: 1px solid #eadfd4;
+  }
+  .span-2 { grid-column: 1 / -1; }
+  .panel h2 {
+    margin: 0 0 14px;
+    font-size: 18px;
+    color: #4a2a18;
+    border-left: 4px solid #b07a45;
+    padding-left: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sub-note { font-size: 12px; color: #9a8575; font-weight: 400; }
+
+  /* 表单 */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+  label { font-size: 13px; font-weight: 600; color: #5b4638; }
+  input, select, textarea {
+    width: 100%;
+    border: 1px solid #d8c8b9;
+    border-radius: 9px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    background: #fffdfb;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: #b07a45;
+    box-shadow: 0 0 0 3px rgba(176,122,69,.12);
+  }
+  textarea { min-height: 88px; resize: vertical; line-height: 1.7; }
+  .counter { font-size: 12px; color: #9a8575; text-align: right; }
+  .counter.warn { color: #c0392b; font-weight: 700; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+  button {
+    border: none;
+    border-radius: 9px;
+    padding: 9px 15px;
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform .1s, background .2s;
+  }
+  button:active { transform: translateY(1px); }
+  .btn-primary { background: #6b4a2e; color: #fff; }
+  .btn-primary:hover { background: #583b24; }
+  .btn-secondary { background: #efe5da; color: #5b4638; }
+  .btn-secondary:hover { background: #e4d6c8; }
+  .btn-danger { background: #f3deda; color: #a93226; }
+  .btn-danger:hover { background: #ebcbc5; }
+  .btn-export { background: #2e6b4f; color: #fff; }
+  .btn-export:hover { background: #24563f; }
+  .btn-mini { padding: 5px 9px; font-size: 12px; border-radius: 6px; }
+
+  .status { font-size: 12px; color: #8d7b6c; margin-top: 8px; }
+
+  /* 包装面 */
+  .pack-surface {
+    position: relative;
+    overflow: hidden;
+    background-color: #ddd;
+    background-repeat: no-repeat;
+  }
+  .var-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .var-name, .var-bless {
+    position: absolute;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .var-bless { line-height: 1.65; }
+
+  /* 实时2D预览 */
+  .preview2d {
+    width: 100%;
+    aspect-ratio: 17 / 12;
+    border-radius: 12px;
+    box-shadow: 0 10px 24px rgba(43,33,26,.16);
+  }
+  .preview-tip {
+    margin-top: 12px;
+    font-size: 12px;
+    color: #8d7b6c;
+    line-height: 1.7;
+    background: #fbf7f2;
+    border: 1px dashed #dfcfc0;
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+
+  /* 3D 展示区 */
+  .box-tabs {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .box-tab {
+    border: 2px solid transparent;
+    border-radius: 10px;
+    background: #faf5ef;
+    padding: 6px;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color .2s, transform .15s;
+  }
+  .box-tab:hover { transform: translateY(-2px); }
+  .box-tab.active { border-color: #6b4a2e; }
+  .box-tab .bt-thumb {
+    aspect-ratio: 17 / 12;
+    border-radius: 6px;
+    margin-bottom: 5px;
+  }
+  .box-tab strong { display: block; font-size: 12px; color: #4a2a18; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .box-tab small { font-size: 10px; color: #9a8575; }
+
+  .stage-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+    background: #fbf7f2;
+    border: 1px solid #eadfd4;
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .stage-toolbar .dim-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #5b4638;
+  }
+  .stage-toolbar input[type="number"] {
+    width: 68px;
+    padding: 5px 6px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+  .stage-toolbar .sep { width: 1px; height: 22px; background: #dfcfc0; }
+
+  .stage {
+    perspective: 1600px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 470px;
+    background: radial-gradient(circle at 50% 35%, #fdf9f4, #eae0d5 72%);
+    border-radius: 14px;
+    border: 1px solid #eadfd4;
+    cursor: grab;
+    user-select: none;
+    overflow: hidden;
+    position: relative;
+  }
+  .stage:active { cursor: grabbing; }
+
+  .floor-shadow {
+    position: absolute;
+    width: 380px;
+    height: 190px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(50,35,25,.28), rgba(50,35,25,0) 70%);
+    transform: translateY(105px) rotateX(75deg);
+    pointer-events: none;
+  }
+
+  .box3d {
+    position: relative;
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
+    transition: transform .12s ease-out;
+  }
+  .face {
+    position: absolute;
+    left: calc(var(--fw) / -2);
+    top: calc(var(--fh) / -2);
+    width: var(--fw);
+    height: var(--fh);
+    backface-visibility: visible;
+  }
+  .face-top {
+    transform: rotateX(90deg) translateZ(calc(var(--D) / 2));
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+  }
+  .face-top::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, rgba(255,255,255,.28), rgba(255,255,255,0) 42%, rgba(255,255,255,.12) 82%);
+    pointer-events: none;
+    z-index: 3;
+  }
+  .face-bottom {
+    transform: rotateX(-90deg) translateZ(calc(var(--D) / 2));
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.15);
+  }
+  .face-front {
+    transform: translateZ(calc(var(--H) / 2));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: rgba(255,255,255,.65);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.1);
+  }
+  .face-back {
+    transform: rotateY(180deg) translateZ(calc(var(--H) / 2));
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.1);
+  }
+  .face-left {
+    transform: rotateY(-90deg) translateZ(calc(var(--W) / 2));
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.1);
+  }
+  .face-right {
+    transform: rotateY(90deg) translateZ(calc(var(--W) / 2));
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.1);
+  }
+  .stage-hint {
+    text-align: center;
+    font-size: 12px;
+    color: #9a8575;
+    margin-top: 8px;
+  }
+
+  /* 展开图查看 */
+  .unfold-wrap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .unfold-card {
+    background: #fbf7f2;
+    border: 1px solid #eadfd4;
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .unfold-card h4 { margin: 0 0 8px; font-size: 14px; color: #4a2a18; }
+  .unfold-img {
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #e1d3c5;
+    background: #fff;
+    display: block;
+  }
+  .unfold-note { font-size: 11px; color: #9a8575; margin-top: 6px; line-height: 1.6; }
+
+  /* 映射与裁剪 */
+  .map-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+  .map-card {
+    background: #fbf7f2;
+    border: 1px solid #eadfd4;
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .map-card h4 { margin: 0 0 10px; font-size: 14px; color: #4a2a18; }
+  .slot-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .slot-row button { padding: 6px 10px; font-size: 12px; }
+  .crop-editor {
+    display: grid;
+    grid-template-columns: 56px 1fr 44px;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: #5b4638;
+  }
+  .crop-editor input[type="range"] { padding: 0; }
+  .crop-editor span { text-align: right; color: #8d7b6c; }
+
+  /* 模板/盒子信息 */
+  .box-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    font-size: 12px;
+    color: #7e6b5c;
+    margin-bottom: 12px;
+  }
+
+  /* 成品墙 */
+  .wall {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 14px;
+  }
+  .wall-card {
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #eadfd4;
+    background: #fffdfb;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .2s;
+  }
+  .wall-card:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(43,33,26,.12); }
+  .wall-thumb { aspect-ratio: 17 / 12; }
+  .wall-info { padding: 8px 10px; }
+  .wall-info strong { display: block; font-size: 13px; color: #4a2a18; }
+  .wall-info span { font-size: 11px; color: #9a8575; }
+  .wall-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: #9a8575;
+    padding: 36px 10px;
+    font-size: 13px;
+    border: 1px dashed #dfcfc0;
+    border-radius: 12px;
+  }
+
+  /* 记录表 */
+  .table-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 920px; }
+  th, td {
+    padding: 9px 8px;
+    border-bottom: 1px solid #eee4da;
+    text-align: left;
+    font-size: 13px;
+    vertical-align: top;
+  }
+  th { background: #faf5ef; color: #5b4638; font-weight: 700; white-space: nowrap; }
+  td.blessing-cell { max-width: 340px; word-break: break-word; line-height: 1.6; }
+  td.actions-cell { white-space: nowrap; }
+  .empty { text-align: center; color: #9a8575; padding: 26px 10px; }
+
+  /* 文字层设置弹窗/面板 */
+  .cfg-panel {
+    margin-top: 14px;
+    background: #fbf7f2;
+    border: 1px dashed #dfcfc0;
+    border-radius: 12px;
+    padding: 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  .cfg-col h4 { margin: 0 0 10px; font-size: 13px; color: #4a2a18; }
+  .cfg-row {
+    display: grid;
+    grid-template-columns: 72px 1fr 46px;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: #5b4638;
+  }
+  .cfg-row input[type="range"] { padding: 0; }
+  .cfg-row input[type="color"] { padding: 2px; height: 28px; }
+
+  @media (max-width: 980px) {
+    main { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    .box-tabs { grid-template-columns: repeat(3, 1fr); }
+    .map-grid, .cfg-panel, .unfold-wrap { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>巧克力包装可变数据 3D 成品展示与采集系统</h1>
+  <p>
+    6 个盒子 · 9 张平面展开图 · 网页采集 → Excel 数据源 → InDesign 数据合并 → 数码印刷。
+    支持 3D 盒型旋转、尺寸切换、展开图裁剪与姓名/祝福语实时叠加。
+  </p>
+</header>
+
+<main>
+  <!-- 1. 录入 -->
+  <section class="panel">
+    <h2>1. 个性化信息录入</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="name">姓名（≤12字）</label>
+        <input id="name" type="text" maxlength="12" placeholder="例如：张小明" />
+        <div class="counter" id="nameCount">0 / 12</div>
+      </div>
+      <div class="field">
+        <label for="boxSelect">选择盒子模板（6款）</label>
+        <select id="boxSelect"></select>
+      </div>
+      <div class="field full">
+        <label for="blessing">祝福语（≤60字）</label>
+        <textarea id="blessing" maxlength="60" placeholder="例如：愿你所求皆如愿，所行化坦途。"></textarea>
+        <div class="counter" id="blessingCount">0 / 60</div>
+      </div>
+      <div class="field full">
+        <label for="note">备注（≤30字，仅管理使用）</label>
+        <input id="note" type="text" maxlength="30" placeholder="例如：企业礼品 / 婚庆伴手礼" />
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn-primary" id="saveBtn">添加记录</button>
+      <button class="btn-secondary" id="cancelBtn" hidden>取消编辑</button>
+      <button class="btn-secondary" id="clearFormBtn">清空表单</button>
+    </div>
+    <div class="status" id="statusText">当前共 0 条记录，数据已自动保存在本机浏览器。</div>
+  </section>
+
+  <!-- 2. 实时2D预览 -->
+  <section class="panel">
+    <h2>2. 盒面实时预览（2D）</h2>
+    <div class="pack-surface preview2d" id="preview2d"></div>
+    <div class="preview-tip">
+      预览效果 = 展开图自动裁切的盒面 + 姓名/祝福语可变文字层。
+      若文字位置需要调整，可在下方 3D 展示区的“文字层微调”中修改。
+    </div>
+  </section>
+
+  <!-- 3. 3D 成品展示 -->
+  <section class="panel span-2">
+    <h2>3. 3D 成品展示区 <span class="sub-note">（6盒切换 / 尺寸切换 / 拖拽旋转 / 展开图预览）</span></h2>
+
+    <div class="box-tabs" id="boxTabs"></div>
+
+    <div class="stage-toolbar">
+      <strong style="font-size:13px;color:#4a2a18">盒型尺寸：</strong>
+      <div class="dim-group">
+        W <input type="number" id="dimW" min="60" max="400" step="1" /> mm
+      </div>
+      <div class="dim-group">
+        H <input type="number" id="dimH" min="40" max="300" step="1" /> mm
+      </div>
+      <div class="dim-group">
+        D <input type="number" id="dimD" min="15" max="150" step="1" /> mm
+      </div>
+      <button class="btn-secondary btn-mini" id="preset170">170×120×40</button>
+      <button class="btn-secondary btn-mini" id="presetBox2">盒2尺寸 180×130×45</button>
+      <button class="btn-secondary btn-mini" id="presetBox6">盒6尺寸 170×120×50</button>
+      <span class="sep"></span>
+      <button class="btn-secondary btn-mini" id="viewIso">立体视角</button>
+      <button class="btn-secondary btn-mini" id="viewTop">俯视</button>
+      <button class="btn-secondary btn-mini" id="viewFront">正视</button>
+      <button class="btn-secondary btn-mini" id="toggleAuto">自动旋转：关</button>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="floor-shadow" id="floorShadow"></div>
+      <div class="box3d" id="box3d">
+        <div class="face face-top pack-surface" id="faceTop"></div>
+        <div class="face face-bottom pack-surface" id="faceBottom"></div>
+        <div class="face face-front" id="faceFront">CHOCOLATE</div>
+        <div class="face face-back" id="faceBack"></div>
+        <div class="face face-left" id="faceLeft"></div>
+        <div class="face face-right" id="faceRight"></div>
+      </div>
+    </div>
+    <div class="stage-hint">按住鼠标拖动旋转 3D 盒型；滚轮可缩放视角</div>
+
+    <div class="box-info" id="boxInfo"></div>
+
+    <details style="margin-top:10px">
+      <summary style="cursor:pointer;font-size:13px;color:#6b4a2e;font-weight:700">
+        展开图 / 刀版图查看与文字层微调
+      </summary>
+      <div style="margin-top:12px">
+        <div class="unfold-wrap">
+          <div class="unfold-card">
+            <h4>当前盒子正面展开图</h4>
+            <img class="unfold-img" id="unfoldFrontImg" alt="正面展开图" />
+            <div class="unfold-note">红色虚线框为自动裁切到 3D 盒面的区域，可在下方“设计稿映射与裁剪”中微调。</div>
+          </div>
+          <div class="unfold-card">
+            <h4>当前盒子背面展开图</h4>
+            <img class="unfold-img" id="unfoldBackImg" alt="背面展开图" />
+            <div class="unfold-note">背面图用于 3D 盒子底面展示。</div>
+          </div>
+        </div>
+
+        <div class="cfg-panel" style="margin-top:14px">
+          <div class="cfg-col">
+            <h4>姓名文字层</h4>
+            <div class="cfg-row"><label>距顶部 %</label><input type="range" id="nTop" min="0" max="100" step="0.5" /><span id="nTopV"></span></div>
+            <div class="cfg-row"><label>距左侧 %</label><input type="range" id="nLeft" min="0" max="100" step="0.5" /><span id="nLeftV"></span></div>
+            <div class="cfg-row"><label>宽度 %</label><input type="range" id="nWidth" min="10" max="100" step="0.5" /><span id="nWidthV"></span></div>
+            <div class="cfg-row"><label>字号 cqw</label><input type="range" id="nSize" min="1" max="18" step="0.2" /><span id="nSizeV"></span></div>
+            <div class="cfg-row"><label>颜色</label><input type="color" id="nColor" /><span></span></div>
+            <div class="cfg-row"><label>对齐</label>
+              <select id="nAlign"><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option></select>
+              <span></span>
+            </div>
+          </div>
+          <div class="cfg-col">
+            <h4>祝福语文字层</h4>
+            <div class="cfg-row"><label>距顶部 %</label><input type="range" id="bTop" min="0" max="100" step="0.5" /><span id="bTopV"></span></div>
+            <div class="cfg-row"><label>距左侧 %</label><input type="range" id="bLeft" min="0" max="100" step="0.5" /><span id="bLeftV"></span></div>
+            <div class="cfg-row"><label>宽度 %</label><input type="range" id="bWidth" min="10" max="100" step="0.5" /><span id="bWidthV"></span></div>
+            <div class="cfg-row"><label>字号 cqw</label><input type="range" id="bSize" min="1" max="10" step="0.1" /><span id="bSizeV"></span></div>
+            <div class="cfg-row"><label>颜色</label><input type="color" id="bColor" /><span></span></div>
+            <div class="cfg-row"><label>对齐</label>
+              <select id="bAlign"><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option></select>
+              <span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- 4. 设计稿映射与裁剪 -->
+  <section class="panel span-2">
+    <h2>4. 设计稿映射与裁剪 <span class="sub-note">（按图1~图9顺序批量上传，或单独替换；全部保存在浏览器本地）</span></h2>
+    <div class="actions" style="margin-top:0;margin-bottom:14px">
+      <button class="btn-primary" id="batchUploadBtn">按顺序批量上传 9 张图（图1～图9）</button>
+      <input type="file" id="batchFileInput" accept="image/*" multiple hidden />
+      <button class="btn-secondary" id="clearImagesBtn">清除已上传设计稿</button>
+    </div>
+    <div class="map-grid" id="mapGrid"></div>
+  </section>
+
+  <!-- 5. 批量成品墙 -->
+  <section class="panel span-2">
+    <h2>5. 批量成品墙 <span class="sub-note">（点击卡片可回填到表单并切换 3D 展示）</span></h2>
+    <div class="wall" id="wall"></div>
+  </section>
+
+  <!-- 6. 记录表 -->
+  <section class="panel span-2">
+    <h2>6. 多条记录管理与导出</h2>
+    <div class="table-actions">
+      <button class="btn-export" id="exportXlsxBtn">导出 Excel（.xlsx）</button>
+      <button class="btn-secondary" id="exportCsvBtn">导出 CSV（UTF-8）</button>
+      <button class="btn-danger" id="clearAllBtn">清空全部记录</button>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>编号</th><th>姓名</th><th>祝福语</th><th>盒子模板</th>
+            <th>尺寸</th><th>日期</th><th>备注</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="recordTbody"></tbody>
+      </table>
+    </div>
+  </section>
+<!-- 7. 成品文件导出 -->
+<section class="panel span-2" id="exportPanel">
+  <h2>7. 成品文件导出（PDF / PNG / JPG） <span class="sub-note">（可打印文件）</span></h2>
+  <div class="table-actions">
+    <label style="font-size:12px;color:#5b4638">导出范围
+      <select id="exScope" style="width:auto;padding:6px 8px;font-size:12px">
+        <option value="face">当前盒面（正面）</option>
+        <option value="unfold">原展开图叠加文字</option>
+        <option value="batch">全部记录（批量）</option>
+      </select>
+    </label>
+    <label style="font-size:12px;color:#5b4638">格式
+      <select id="exFormat" style="width:auto;padding:6px 8px;font-size:12px">
+        <option value="pdf">PDF（推荐印刷）</option>
+        <option value="png">PNG（无损）</option>
+        <option value="jpg">JPG（高质量）</option>
+      </select>
+    </label>
+    <label style="font-size:12px;color:#5b4638">分辨率
+      <select id="exDpi" style="width:auto;padding:6px 8px;font-size:12px">
+        <option value="300">300 DPI</option>
+        <option value="600">600 DPI</option>
+        <option value="150">150 DPI</option>
+      </select>
+    </label>
+    <label style="font-size:12px;color:#5b4638">
+      <input type="checkbox" id="exBack" /> 包含背面
+    </label>
+    <label style="font-size:12px;color:#5b4638">
+      <input type="checkbox" id="exBleed" checked /> 3mm 出血
+    </label>
+    <button class="btn-export" id="exRunBtn">导出当前成品</button>
+  </div>
+  <div class="preview-tip" id="exTip">
+    导出按当前 6 款盒子的尺寸、裁剪区域与文字层配置生成。PDF 页面以毫米为单位，可直接打印；PNG/JPG 为高分辨率位图。批量导出会自动合并为多页 PDF，图片格式则打包 ZIP。
+  </div>
+</section>
+</main>
+
+<script>
+/* ================= 常量与数据 ================= */
+const MAX_NAME = 12, MAX_BLESSING = 60, MAX_NOTE = 30;
+const RECORD_KEY = "vdp_choc_records_v3";
+const CFG_KEY = "vdp_choc_cfg_v3";
+
+const $ = id => document.getElementById(id);
+
+/* 9 个图片槽位：对应你发的图1~图9 */
+const SLOTS = [
+  { id: "s1", label: "图1 · 盒1正面（520爱心）", defaultFile: "assets/designs/01.jpg", fallbackCrop: { x:17.8, y:21.4, w:64.4, h:56.4 } },
+  { id: "s2", label: "图2 · 盒2正面（甜心醇香）", defaultFile: "assets/designs/02.jpg", fallbackCrop: { x:18.5, y:24.0, w:63.0, h:53.5 } },
+  { id: "s3", label: "图3 · 盒3双展开（右正左背）", defaultFile: "assets/designs/03.jpg", fallbackCrop: { x:59.2, y:24.0, w:31.6, h:54.0 } },
+  { id: "s4", label: "图4 · 盒4天地盖（左天盖右地盖）", defaultFile: "assets/designs/04.jpg", fallbackCrop: { x:10.5, y:22.0, w:28.0, h:43.0 } },
+  { id: "s5", label: "图5 · 盒5双展开（右正左背）", defaultFile: "assets/designs/05.jpg", fallbackCrop: { x:58.8, y:23.5, w:32.4, h:55.0 } },
+  { id: "s6", label: "图6 · 盒6正面（元旦快乐）", defaultFile: "assets/designs/06.jpg", fallbackCrop: { x:17.5, y:21.8, w:65.0, h:55.5 } },
+  { id: "s7", label: "图7 · 盒1背面（520背面）", defaultFile: "assets/designs/07.jpg", fallbackCrop: { x:17.8, y:21.4, w:64.4, h:56.4 } },
+  { id: "s8", label: "图8 · 盒2背面（甜心背面）", defaultFile: "assets/designs/08.jpg", fallbackCrop: { x:18.5, y:24.0, w:63.0, h:53.5 } },
+  { id: "s9", label: "图9 · 盒6背面（元旦背面）", defaultFile: "assets/designs/09.jpg", fallbackCrop: { x:17.5, y:21.8, w:65.0, h:55.5 } }
+];
+
+/* 6 个盒子定义 */
+const BOXES = [
+  {
+    id: "box1", name: "盒1 · 520心语", short: "520心语",
+    W: 170, H: 120, D: 40,
+    sideColors: { front: "#b5afd9", back: "#9e98c9", left: "#a6a0d2", right: "#c0bae6", bottom: "#9e98c9" },
+    frontSlot: "s1",
+    frontCrop: { x:17.8, y:21.4, w:64.4, h:56.4 },
+    backSlot: "s7",
+    backCrop: { x:17.8, y:21.4, w:64.4, h:56.4 },
+    textCfg: {
+      name:  { top: 54, left: 20, width: 60, size: 7.6, color: "#ffffff", align: "center", weight: 700 },
+      bless: { top: 69, left: 12, width: 76, size: 2.9, color: "#ffffff", align: "center" }
+    }
+  },
+  {
+    id: "box2", name: "盒2 · 甜心醇香", short: "甜心醇香",
+    W: 180, H: 130, D: 45,
+    sideColors: { front: "#8f3d3d", back: "#7d3232", left: "#843636", right: "#9c4646", bottom: "#7d3232" },
+    frontSlot: "s2",
+    frontCrop: { x:18.5, y:24.0, w:63.0, h:53.5 },
+    backSlot: "s8",
+    backCrop: { x:18.5, y:24.0, w:63.0, h:53.5 },
+    textCfg: {
+      name:  { top: 36, left: 56, width: 32, size: 5.2, color: "#8f2f2f", align: "left", weight: 700 },
+      bless: { top: 47, left: 56, width: 30, size: 2.2, color: "#8f2f2f", align: "left" }
+    }
+  },
+  {
+    id: "box3", name: "盒3 · 夹心黑巧", short: "夹心黑巧",
+    W: 170, H: 120, D: 40,
+    sideColors: { front: "#e9b4c6", back: "#dfa5b8", left: "#e4acc0", right: "#f0bfd0", bottom: "#dfa5b8" },
+    frontSlot: "s3",
+    frontCrop: { x:59.2, y:24.0, w:31.6, h:54.0 },
+    backSlot: "s3",
+    backCrop: { x:9.0, y:24.0, w:32.0, h:54.0 },
+    textCfg: {
+      name:  { top: 55, left: 10, width: 80, size: 6.5, color: "#6b3a2e", align: "left", weight: 700 },
+      bless: { top: 70, left: 10, width: 80, size: 2.5, color: "#6b3a2e", align: "left" }
+    }
+  },
+  {
+    id: "box4", name: "盒4 · 情人节", short: "情人节",
+    W: 170, H: 120, D: 40,
+    sideColors: { front: "#f2d9b1", back: "#e9cda2", left: "#edd3a8", right: "#f7e0bc", bottom: "#e9cda2" },
+    frontSlot: "s4",
+    frontCrop: { x:10.5, y:22.0, w:28.0, h:43.0 },
+    backSlot: "s4",
+    backCrop: { x:67.0, y:22.0, w:23.0, h:43.0 },
+    textCfg: {
+      name:  { top: 26, left: 16, width: 68, size: 5.8, color: "#5a3a22", align: "center", weight: 700 },
+      bless: { top: 68, left: 14, width: 72, size: 2.4, color: "#5a3a22", align: "center" }
+    }
+  },
+  {
+    id: "box5", name: "盒5 · 坚果巧克力", short: "坚果巧克力",
+    W: 170, H: 120, D: 40,
+    sideColors: { front: "#7c4b1e", back: "#6b3f18", left: "#75461b", right: "#875326", bottom: "#6b3f18" },
+    frontSlot: "s5",
+    frontCrop: { x:58.8, y:23.5, w:32.4, h:55.0 },
+    backSlot: "s5",
+    backCrop: { x:9.0, y:23.5, w:32.0, h:55.0 },
+    textCfg: {
+      name:  { top: 67, left: 8, width: 46, size: 5.2, color: "#6b4423", align: "left", weight: 700 },
+      bless: { top: 76, left: 8, width: 46, size: 2.1, color: "#6b4423", align: "left" }
+    }
+  },
+  {
+    id: "box6", name: "盒6 · 元旦快乐", short: "元旦快乐",
+    W: 170, H: 120, D: 50,
+    sideColors: { front: "#f4ded4", back: "#ebd1c6", left: "#eed6cc", right: "#fae6dc", bottom: "#ebd1c6" },
+    frontSlot: "s6",
+    frontCrop: { x:17.5, y:21.8, w:65.0, h:55.5 },
+    backSlot: "s9",
+    backCrop: { x:17.5, y:21.8, w:65.0, h:55.5 },
+    textCfg: {
+      name:  { top: 65, left: 20, width: 60, size: 6.5, color: "#5d6878", align: "center", weight: 700 },
+      bless: { top: 74, left: 16, width: 68, size: 2.6, color: "#5d6878", align: "center" }
+    }
+  }
+];
+
+const BOX_MAP = {};
+BOXES.forEach(b => BOX_MAP[b.id] = b);
+const SLOT_MAP = {};
+SLOTS.forEach(s => SLOT_MAP[s.id] = s);
+
+/* ================= IndexedDB 图片存储 ================= */
+const DB_NAME = "vdp_design_images_db";
+const STORE_NAME = "images";
+let dbPromise = null;
+
+function openDB() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+
+async function dbSet(key, value) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).put(value, key);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function dbGet(key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const req = tx.objectStore(STORE_NAME).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbClear() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).clear();
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/* 运行时图片 URL 集合 */
+const imageURLs = {};
+/* 裁剪数据 */
+let cropData = {};
+
+/* ================= 配置读写 ================= */
+function loadCfg() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(CFG_KEY) || "{}") || {}; } catch (e) { saved = {}; }
+  if (saved.crops) cropData = saved.crops;
+  BOXES.forEach(b => {
+    const s = saved.boxes && saved.boxes[b.id];
+    if (!s) return;
+    if (typeof s.W === "number") b.W = s.W;
+    if (typeof s.H === "number") b.H = s.H;
+    if (typeof s.D === "number") b.D = s.D;
+    if (s.frontCrop) Object.assign(b.frontCrop, s.frontCrop);
+    if (s.backCrop) Object.assign(b.backCrop, s.backCrop);
+    if (s.textCfg) {
+      if (s.textCfg.name) Object.assign(b.textCfg.name, s.textCfg.name);
+      if (s.textCfg.bless) Object.assign(b.textCfg.bless, s.textCfg.bless);
+    }
+  });
+}
+
+function saveCfg() {
+  const boxes = {};
+  BOXES.forEach(b => {
+    boxes[b.id] = {
+      W: b.W, H: b.H, D: b.D,
+      frontCrop: b.frontCrop, backCrop: b.backCrop,
+      textCfg: b.textCfg
+    };
+  });
+  try {
+    localStorage.setItem(CFG_KEY, JSON.stringify({ boxes, crops: cropData }));
+  } catch (e) {}
+}
+
+/* ================= 工具 ================= */
+function charLen(str) { return Array.from(String(str || "")).length; }
+function enforceMax(el, max) {
+  const arr = Array.from(el.value);
+  if (arr.length > max) el.value = arr.slice(0, max).join("");
+}
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function escapeHtml(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+function bgCropCSS(crop) {
+  const x = clamp(Number(crop.x) || 0, 0, 99);
+  const y = clamp(Number(crop.y) || 0, 0, 99);
+  const w = clamp(Number(crop.w) || 100, 1, 100 - x);
+  const h = clamp(Number(crop.h) || 100, 1, 100 - y);
+  const sizeX = 10000 / w;
+  const sizeY = 10000 / h;
+  const posX = (100 - w) < 0.01 ? 0 : (x / (100 - w)) * 100;
+  const posY = (100 - h) < 0.01 ? 0 : (y / (100 - h)) * 100;
+  return {
+    backgroundSize: `${sizeX}% ${sizeY}%`,
+    backgroundPosition: `${posX}% ${posY}%`
+  };
+}
+
+function getSlotURL(slotId) {
+  return imageURLs[slotId] || "";
+}
+
+/* ================= 状态 ================= */
+let records = [];
+try {
+  records = JSON.parse(localStorage.getItem(RECORD_KEY) || "[]");
+  if (!Array.isArray(records)) records = [];
+} catch (e) { records = []; }
+
+let editingId = null;
+let currentBoxId = "box1";
+let currentText = { name: "张小明", blessing: "愿你所求皆如愿，所行化坦途。" };
+
+/* 3D 旋转状态 */
+let rotX = -24, rotY = -34, zoom = 1;
+let dragging = false, lastX = 0, lastY = 0;
+let autoRotate = false, autoTimer = null;
+
+/* ================= 渲染：可变文字层 ================= */
+function varLayerHTML(box, name, blessing, is3D, faceWpx) {
+  const nc = box.textCfg.name;
+  const bc = box.textCfg.bless;
+  const nameSize = is3D
+    ? `calc(${faceWpx}px * ${nc.size / 100})`
+    : `${nc.size}cqw`;
+  const blessSize = is3D
+    ? `calc(${faceWpx}px * ${bc.size / 100})`
+    : `${bc.size}cqw`;
+  const nameLineHeight = 1.15;
+  const blessLineHeight = 1.65;
+
+  return `
+    <div class="var-layer">
+      <div class="var-name" style="
+        top:${nc.top}%;left:${nc.left}%;width:${nc.width}%;
+        font-size:${nameSize};color:${nc.color};
+        text-align:${nc.align};font-weight:${nc.weight};line-height:${nameLineHeight};
+        text-shadow:0 1px 3px rgba(0,0,0,.15);
+      ">${escapeHtml(name)}</div>
+      <div class="var-bless" style="
+        top:${bc.top}%;left:${bc.left}%;width:${bc.width}%;
+        font-size:${blessSize};color:${bc.color};
+        text-align:${bc.align};line-height:${blessLineHeight};
+        text-shadow:0 1px 2px rgba(0,0,0,.12);
+      ">${escapeHtml(blessing)}</div>
+    </div>
+  `;
+}
+
+/* ================= 渲染：包装面（2D 或 3D 顶/底面） ================= */
+function renderPackFace(el, box, crop, name, blessing, is3D, faceWpx) {
+  const slotId = arguments[7] || box.frontSlot;
+  const url = getSlotURL(slotId);
+  const style = bgCropCSS(crop);
+
+  el.style.backgroundImage = url ? `url("${url}")` : "none";
+  el.style.backgroundSize = style.backgroundSize;
+  el.style.backgroundPosition = style.backgroundPosition;
+  el.style.backgroundRepeat = "no-repeat";
+
+  if (!url) {
+    const c = box.sideColors;
+    el.style.background = `linear-gradient(135deg, ${c.right}, ${c.left})`;
+  } else {
+    el.style.backgroundColor = box.sideColors.front;
+  }
+
+  el.innerHTML = varLayerHTML(box, name, blessing, is3D, faceWpx);
+}
+
+/* ================= 2D 实时预览 ================= */
+function renderPreview2D() {
+  const box = BOX_MAP[currentBoxId] || BOXES[0];
+  const el = $("preview2d");
+  const name = $("name").value.trim() || "张小明";
+  const blessing = $("blessing").value.trim() || "愿你所求皆如愿，所行化坦途。";
+  currentText.name = name;
+  currentText.blessing = blessing;
+
+  el.style.containerType = "inline-size";
+  el.style.aspectRatio = `${box.W} / ${box.H}`;
+  renderPackFace(el, box, box.frontCrop, name, blessing, false, 0, box.frontSlot);
+}
+
+/* ================= 3D 盒子构建 ================= */
+function build3DBox() {
+  const box = BOX_MAP[currentBoxId] || BOXES[0];
+  const Wmm = box.W, Hmm = box.H, Dmm = box.D;
+
+  const maxW = 430, maxH = 280;
+  const scale = Math.min(maxW / Wmm, maxH / Hmm, 2.35) * zoom;
+
+  const W = Wmm * scale;
+  const H = Hmm * scale;
+  const D = Dmm * scale;
+
+  const box3d = $("box3d");
+  box3d.style.setProperty("--W", W + "px");
+  box3d.style.setProperty("--H", H + "px");
+  box3d.style.setProperty("--D", D + "px");
+
+  const top = $("faceTop");
+  const bottom = $("faceBottom");
+  const front = $("faceFront");
+  const back = $("faceBack");
+  const left = $("faceLeft");
+  const right = $("faceRight");
+
+  /* 尺寸 */
+  top.style.setProperty("--fw", W + "px");
+  top.style.setProperty("--fh", H + "px");
+  bottom.style.setProperty("--fw", W + "px");
+  bottom.style.setProperty("--fh", H + "px");
+
+  front.style.setProperty("--fw", W + "px");
+  front.style.setProperty("--fh", D + "px");
+  back.style.setProperty("--fw", W + "px");
+  back.style.setProperty("--fh", D + "px");
+
+  left.style.setProperty("--fw", H + "px");
+  left.style.setProperty("--fh", D + "px");
+  right.style.setProperty("--fw", H + "px");
+  right.style.setProperty("--fh", D + "px");
+
+  /* 顶面 */
+  renderPackFace(top, box, box.frontCrop, currentText.name, currentText.blessing, true, W, box.frontSlot);
+
+  /* 底面（背面图） */
+  if (box.backSlot) {
+    renderPackFace(bottom, box, box.backCrop, currentText.name, currentText.blessing, true, W, box.backSlot);
+    bottom.innerHTML = "";
+  } else {
+    bottom.innerHTML = "";
+  }
+
+  /* 侧面 */
+  const colors = box.sideColors;
+  front.style.background = `linear-gradient(180deg, ${colors.front}, ${colors.back})`;
+  back.style.background = `linear-gradient(180deg, ${colors.back}, ${colors.front})`;
+  left.style.background = `linear-gradient(180deg, ${colors.left}, ${colors.back})`;
+  right.style.background = `linear-gradient(180deg, ${colors.right}, ${colors.front})`;
+  front.textContent = "CHOCOLATE";
+  back.textContent = "";
+  left.textContent = "";
+  right.textContent = "";
+
+  /* 阴影 */
+  const shadow = $("floorShadow");
+  shadow.style.width = Math.max(220, W * 1.15) + "px";
+  shadow.style.height = Math.max(120, H * 0.85) + "px";
+  shadow.style.transform = `translateY(${D * 0.55 + H * 0.42}px) rotateX(75deg)`;
+
+  updateBoxTransform();
+  renderInfo(box);
+}
+
+function updateBoxTransform() {
+  $("box3d").style.transform =
+    `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+}
+
+function renderInfo(box) {
+  $("boxInfo").innerHTML = `
+    <span>当前盒子：<strong>${escapeHtml(box.name)}</strong></span>
+    <span>尺寸：<strong>${box.W} × ${box.H} × ${box.D} mm</strong></span>
+    <span>正面图槽位：<strong>${box.frontSlot}</strong></span>
+    <span>背面图槽位：<strong>${box.backSlot || "无"}</strong></span>
+  `;
+}
+
+/* ================= 盒子切换卡 ================= */
+function renderBoxTabs() {
+  const wrap = $("boxTabs");
+  wrap.innerHTML = "";
+  BOXES.forEach(box => {
+    const div = document.createElement("div");
+    div.className = "box-tab" + (box.id === currentBoxId ? " active" : "");
+    div.innerHTML = `
+      <div class="bt-thumb pack-surface" data-role="thumb"></div>
+      <strong>${escapeHtml(box.short)}</strong>
+      <small>${box.W}×${box.H}×${box.D}</small>
+    `;
+    wrap.appendChild(div);
+
+    const thumb = div.querySelector('[data-role="thumb"]');
+    renderPackFace(thumb, box, box.frontCrop, "张小明", "愿你所求皆如愿", false, 0, box.frontSlot);
+
+    div.addEventListener("click", () => {
+      currentBoxId = box.id;
+      $("boxSelect").value = box.id;
+      renderBoxTabs();
+      syncDimInputs();
+      syncTextCfgPanel();
+      syncCropPanel();
+      renderPreview2D();
+      build3DBox();
+      updateUnfoldImages();
+    });
+  });
+}
+
+/* ================= 展开图查看 ================= */
+function updateUnfoldImages() {
+  const box = BOX_MAP[currentBoxId] || BOXES[0];
+  const frontUrl = getSlotURL(box.frontSlot);
+  const backUrl = getSlotURL(box.backSlot);
+  $("unfoldFrontImg").src = frontUrl || "";
+  $("unfoldFrontImg").style.display = frontUrl ? "block" : "none";
+  $("unfoldBackImg").src = backUrl || "";
+  $("unfoldBackImg").style.display = backUrl ? "block" : "none";
+}
+
+/* ================= 设计稿映射与裁剪面板 ================= */
+function renderMapGrid() {
+  const grid = $("mapGrid");
+  grid.innerHTML = "";
+
+  BOXES.forEach(box => {
+    const card = document.createElement("div");
+    card.className = "map-card";
+    card.innerHTML = `
+      <h4>${escapeHtml(box.name)}</h4>
+      <div class="slot-row">
+        <button class="btn-secondary btn-mini" data-upload-slot="${box.frontSlot}">上传正面（${box.frontSlot}）</button>
+        ${box.backSlot ? `<button class="btn-secondary btn-mini" data-upload-slot="${box.backSlot}">上传背面（${box.backSlot}）</button>` : ""}
+        <span style="font-size:11px;color:#8d7b6c" data-status="front"></span>
+      </div>
+      <div style="font-size:11px;color:#7e6b5c;margin-bottom:8px">正面裁剪区域（百分比）</div>
+      <div data-crop="front"></div>
+      <div style="font-size:11px;color:#7e6b5c;margin:10px 0 8px">背面裁剪区域（百分比）</div>
+      <div data-crop="back"></div>
+    `;
+    grid.appendChild(card);
+
+    const frontCropWrap = card.querySelector('[data-crop="front"]');
+    const backCropWrap = card.querySelector('[data-crop="back"]');
+    buildCropEditor(frontCropWrap, box, "frontCrop");
+    buildCropEditor(backCropWrap, box, "backCrop");
+
+    card.querySelectorAll("[data-upload-slot]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const slotId = btn.dataset.uploadSlot;
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/*";
+        input.onchange = async () => {
+          const file = input.files[0];
+          if (!file) return;
+          const dataUrl = await fileToDataURL(file);
+          await dbSet(slotId, dataUrl);
+          imageURLs[slotId] = dataUrl;
+          renderBoxTabs();
+          renderPreview2D();
+          build3DBox();
+          updateUnfoldImages();
+          renderWall();
+          updateSlotStatus();
+        };
+        input.click();
+      });
+    });
+  });
+
+  updateSlotStatus();
+}
+
+function buildCropEditor(wrap, box, cropKey) {
+  wrap.innerHTML = "";
+  const crop = box[cropKey];
+  if (!crop) {
+    wrap.innerHTML = `<div style="font-size:11px;color:#9a8575">无背面图</div>`;
+    return;
+  }
+
+  const defs = [
+    ["X", "x", 0, 90],
+    ["Y", "y", 0, 90],
+    ["宽", "w", 5, 100],
+    ["高", "h", 5, 100]
+  ];
+
+  defs.forEach(([label, key, min, max]) => {
+    const row = document.createElement("div");
+    row.className = "crop-editor";
+    row.innerHTML = `
+      <label>${label}</label>
+      <input type="range" min="${min}" max="${max}" step="0.5" value="${crop[key]}" />
+      <span>${crop[key]}%</span>
+    `;
+    wrap.appendChild(row);
+    const input = row.querySelector("input");
+    const span = row.querySelector("span");
+
+    input.addEventListener("input", () => {
+      let v = parseFloat(input.value);
+      if (key === "x") v = clamp(v, 0, 99 - crop.w);
+      if (key === "y") v = clamp(v, 0, 99 - crop.h);
+      if (key === "w") v = clamp(v, 5, 100 - crop.x);
+      if (key === "h") v = clamp(v, 5, 100 - crop.y);
+      crop[key] = v;
+      input.value = v;
+      span.textContent = v + "%";
+      saveCfg();
+      refreshAllVisuals();
+    });
+  });
+}
+
+function updateSlotStatus() {
+  SLOTS.forEach(s => {
+    const el = document.querySelector(`[data-status="front"]`);
+  });
+  document.querySelectorAll(".map-card").forEach((card, idx) => {
+    const box = BOXES[idx];
+    const statusEl = card.querySelector('[data-status="front"]');
+    if (!statusEl) return;
+    const hasFront = !!getSlotURL(box.frontSlot);
+    const hasBack = box.backSlot ? !!getSlotURL(box.backSlot) : false;
+    statusEl.textContent = `正面：${hasFront ? "已载入" : "未上传"} / 背面：${box.backSlot ? (hasBack ? "已载入" : "未上传") : "共用"}`;
+  });
+}
+
+/* ================= 文字层设置面板 ================= */
+function syncTextCfgPanel() {
+  const box = BOX_MAP[currentBoxId] || BOXES[0];
+  const nc = box.textCfg.name;
+  const bc = box.textCfg.bless;
+
+  $("nTop").value = nc.top; $("nTopV").textContent = nc.top + "%";
+  $("nLeft").value = nc.left; $("nLeftV").textContent = nc.left + "%";
+  $("nWidth").value = nc.width; $("nWidthV").textContent = nc.width + "%";
+  $("nSize").value = nc.size; $("nSizeV").textContent = nc.size;
+  $("nColor").value = nc.color;
+  $("nAlign").value = nc.align;
+
+  $("bTop").value = bc.top; $("bTopV").textContent = bc.top + "%";
+  $("bLeft").value = bc.left; $("bLeftV").textContent = bc.left + "%";
+  $("bWidth").value = bc.width; $("bWidthV").textContent = bc.width + "%";
+  $("bSize").value = bc.size; $("bSizeV").textContent = bc.size;
+  $("bColor").value = bc.color;
+  $("bAlign").value = bc.align;
+}
+
+function bindTextCfgPanel() {
+  const update = () => {
+    const box = BOX_MAP[currentBoxId] || BOXES[0];
+    const nc = box.textCfg.name;
+    const bc = box.textCfg.bless;
+
+    nc.top = parseFloat($("nTop").value);
+    nc.left = parseFloat($("nLeft").value);
+    nc.width = parseFloat($("nWidth").value);
+    nc.size = parseFloat($("nSize").value);
+    nc.color = $("nColor").value;
+    nc.align = $("nAlign").value;
+
+    bc.top = parseFloat($("bTop").value);
+    bc.left = parseFloat($("bLeft").value);
+    bc.width = parseFloat($("bWidth").value);
+    bc.size = parseFloat($("bSize").value);
+    bc.color = $("bColor").value;
+    bc.align = $("bAlign").value;
+
+    $("nTopV").textContent = nc.top + "%";
+    $("nLeftV").textContent = nc.left + "%";
+    $("nWidthV").textContent = nc.width + "%";
+    $("nSizeV").textContent = nc.size;
+    $("bTopV").textContent = bc.top + "%";
+    $("bLeftV").textContent = bc.left + "%";
+    $("bWidthV").textContent = bc.width + "%";
+    $("bSizeV").textContent = bc.size;
+
+    saveCfg();
+    refreshAllVisuals();
+  };
+
+  ["nTop","nLeft","nWidth","nSize","nColor","nAlign","bTop","bLeft","bWidth","bSize","bColor","bAlign"]
+    .forEach(id => {
+      $(id).addEventListener("input", update);
+      $(id).addEventListener("change", update);
+    });
+}
+
+/* ================= 尺寸输入与预设 ================= */
+function syncDimInputs() {
+  const box = BOX_MAP[currentBoxId] || BOXES[0];
+  $("dimW").value = box.W;
+  $("dimH").value = box.H;
+  $("dimD").value = box.D;
+}
+
+function bindDimInputs() {
+  const apply = () => {
+    const box = BOX_MAP[currentBoxId] || BOXES[0];
+    box.W = clamp(parseFloat($("dimW").value) || box.W, 60, 400);
+    box.H = clamp(parseFloat($("dimH").value) || box.H, 40, 300);
+    box.D = clamp(parseFloat($("dimD").value) || box.D, 15, 150);
+    saveCfg();
+    renderPreview2D();
+    build3DBox();
+  };
+  ["dimW","dimH","dimD"].forEach(id => $(id).addEventListener("change", apply));
+
+  $("preset170").addEventListener("click", () => {
+    const box = BOX_MAP[currentBoxId] || BOXES[0];
+    box.W = 170; box.H = 120; box.D = 40;
+    syncDimInputs(); saveCfg(); renderPreview2D(); build3DBox();
+  });
+  $("presetBox2").addEventListener("click", () => {
+    const box = BOX_MAP[currentBoxId] || BOXES[0];
+    box.W = 180; box.H = 130; box.D = 45;
+    syncDimInputs(); saveCfg(); renderPreview2D(); build3DBox();
+  });
+  $("presetBox6").addEventListener("click", () => {
+    const box = BOX_MAP[currentBoxId] || BOXES[0];
+    box.W = 170; box.H = 120; box.D = 50;
+    syncDimInputs(); saveCfg(); renderPreview2D(); build3DBox();
+  });
+}
+
+/* ================= 3D 交互 ================= */
+function bindStageDrag() {
+  const stage = $("stage");
+
+  const start = (x, y) => {
+    dragging = true;
+    lastX = x; lastY = y;
+    $("box3d").style.transition = "none";
+  };
+  const move = (x, y) => {
+    if (!dragging) return;
+    rotY += (x - lastX) * 0.45;
+    rotX -= (y - lastY) * 0.45;
+    rotX = clamp(rotX, -85, 85);
+    lastX = x; lastY = y;
+    updateBoxTransform();
+  };
+  const end = () => {
+    dragging = false;
+    $("box3d").style.transition = "transform .12s ease-out";
+  };
+
+  stage.addEventListener("mousedown", e => { start(e.clientX, e.clientY); e.preventDefault(); });
+  window.addEventListener("mousemove", e => move(e.clientX, e.clientY));
+  window.addEventListener("mouseup", end);
+
+  stage.addEventListener("touchstart", e => {
+    const t = e.touches[0];
+    start(t.clientX, t.clientY);
+  }, { passive: true });
+  stage.addEventListener("touchmove", e => {
+    const t = e.touches[0];
+    move(t.clientX, t.clientY);
+    e.preventDefault();
+  }, { passive: false });
+  stage.addEventListener("touchend", end);
+
+  stage.addEventListener("wheel", e => {
+    e.preventDefault();
+    zoom = clamp(zoom - e.deltaY * 0.0008, 0.55, 1.8);
+    build3DBox();
+  }, { passive: false });
+
+  $("viewIso").addEventListener("click", () => {
+    rotX = -24; rotY = -34; zoom = 1;
+    build3DBox();
+  });
+  $("viewTop").addEventListener("click", () => {
+    rotX = 82; rotY = 0; zoom = 1;
+    build3DBox();
+  });
+  $("viewFront").addEventListener("click", () => {
+    rotX = -8; rotY = 0; zoom = 1;
+    build3DBox();
+  });
+
+  $("toggleAuto").addEventListener("click", () => {
+    autoRotate = !autoRotate;
+    $("toggleAuto").textContent = "自动旋转：" + (autoRotate ? "开" : "关");
+    if (autoRotate) {
+      autoTimer = setInterval(() => {
+        rotY += 0.6;
+        updateBoxTransform();
+      }, 30);
+    } else {
+      clearInterval(autoTimer);
+      autoTimer = null;
+    }
+  });
+}
+
+/* ================= 批量上传 9 张图 ================= */
+function fileToDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function bindBatchUpload() {
+  $("batchUploadBtn").addEventListener("click", () => $("batchFileInput").click());
+
+  $("batchFileInput").addEventListener("change", async () => {
+    const files = Array.from($("batchFileInput").files || []);
+    if (!files.length) return;
+
+    const sorted = files.slice().sort((a, b) => a.name.localeCompare(b.name, "zh-CN", { numeric: true }));
+
+    for (let i = 0; i < Math.min(sorted.length, SLOTS.length); i++) {
+      const dataUrl = await fileToDataURL(sorted[i]);
+      const slot = SLOTS[i];
+      await dbSet(slot.id, dataUrl);
+      imageURLs[slot.id] = dataUrl;
+    }
+
+    $("batchFileInput").value = "";
+    renderBoxTabs();
+    renderMapGrid();
+    renderPreview2D();
+    build3DBox();
+    updateUnfoldImages();
+    renderWall();
+
+    alert(`已按顺序载入 ${Math.min(sorted.length, 9)} 张图。\n对应关系：图1→盒1正面，图2→盒2正面，图3→盒3，图4→盒4，图5→盒5，图6→盒6正面，图7→盒1背面，图8→盒2背面，图9→盒6背面。`);
+  });
+
+  $("clearImagesBtn").addEventListener("click", async () => {
+    if (!confirm("确定清除已上传的 9 张设计稿吗？")) return;
+    await dbClear();
+    Object.keys(imageURLs).forEach(k => delete imageURLs[k]);
+    renderBoxTabs();
+    renderMapGrid();
+    renderPreview2D();
+    build3DBox();
+    updateUnfoldImages();
+    renderWall();
+  });
+}
+
+/* ================= 成品墙 ================= */
+function renderWall() {
+  const wall = $("wall");
+  wall.innerHTML = "";
+  if (!records.length) {
+    const div = document.createElement("div");
+    div.className = "wall-empty";
+    div.textContent = "暂无成品记录。添加记录后，这里会自动生成对应的成品卡片。";
+    wall.appendChild(div);
+    return;
+  }
+
+  records.forEach(r => {
+    const box = BOX_MAP[r.boxId] || BOXES[0];
+    const card = document.createElement("div");
+    card.className = "wall-card";
+    card.innerHTML = `
+      <div class="wall-thumb pack-surface" data-role="thumb"></div>
+      <div class="wall-info">
+        <strong>${escapeHtml(r.name)}</strong>
+        <span>${escapeHtml(box.short)} · ${r.W}×${r.H}×${r.D}</span>
+      </div>
+    `;
+    wall.appendChild(card);
+
+    const thumb = card.querySelector('[data-role="thumb"]');
+    renderPackFace(thumb, box, box.frontCrop, r.name, r.blessing, false, 0, box.frontSlot);
+
+    card.addEventListener("click", () => {
+      editingId = r.id;
+      currentBoxId = r.boxId || BOXES[0].id;
+      $("boxSelect").value = currentBoxId;
+      $("name").value = r.name || "";
+      $("blessing").value = r.blessing || "";
+      $("note").value = r.note || "";
+      $("saveBtn").textContent = "更新记录";
+      $("cancelBtn").hidden = false;
+
+      updateCounters();
+      renderBoxTabs();
+      syncDimInputs();
+      syncTextCfgPanel();
+      renderPreview2D();
+      build3DBox();
+      updateUnfoldImages();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+}
+
+/* ================= 记录管理 ================= */
+function nextId() {
+  const nums = records.map(r => {
+    const m = /^VDP-(\d+)$/.exec(r.id || "");
+    return m ? parseInt(m[1], 10) : 0;
+  });
+  const max = nums.length ? Math.max(...nums) : 0;
+  return "VDP-" + String(max + 1).padStart(4, "0");
+}
+
+function saveToStorage() {
+  localStorage.setItem(RECORD_KEY, JSON.stringify(records));
+}
+
+function updateCounters() {
+  const n = charLen($("name").value);
+  const b = charLen($("blessing").value);
+  $("nameCount").textContent = `${n} / ${MAX_NAME}`;
+  $("blessingCount").textContent = `${b} / ${MAX_BLESSING}`;
+  $("nameCount").classList.toggle("warn", n >= MAX_NAME);
+  $("blessingCount").classList.toggle("warn", b >= MAX_BLESSING);
+}
+
+function renderTable() {
+  const tbody = $("recordTbody");
+  tbody.innerHTML = "";
+
+  if (!records.length) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 8;
+    td.className = "empty";
+    td.textContent = "暂无记录，请录入信息后点击“添加记录”。";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    $("statusText").textContent = "当前共 0 条记录，数据已自动保存在本机浏览器。";
+    return;
+  }
+
+  records.forEach(r => {
+    const box = BOX_MAP[r.boxId] || BOXES[0];
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${escapeHtml(r.id)}</td>
+      <td>${escapeHtml(r.name)}</td>
+      <td class="blessing-cell">${escapeHtml(r.blessing)}</td>
+      <td>${escapeHtml(box.name)}</td>
+      <td>${r.W}×${r.H}×${r.D}</td>
+      <td>${escapeHtml(r.date)}</td>
+      <td>${escapeHtml(r.note)}</td>
+      <td class="actions-cell">
+        <button class="btn-secondary btn-mini" data-action="edit" data-id="${escapeHtml(r.id)}">编辑</button>
+        <button class="btn-danger btn-mini" data-action="delete" data-id="${escapeHtml(r.id)}">删除</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  $("statusText").textContent = `当前共 ${records.length} 条记录，数据已自动保存在本机浏览器。`;
+}
+
+function saveRecord() {
+  const name = $("name").value.trim();
+  const blessing = $("blessing").value.trim();
+  const note = $("note").value.trim();
+  const box = BOX_MAP[currentBoxId] || BOXES[0];
+
+  if (!name) { alert("请填写姓名。"); $("name").focus(); return; }
+  if (charLen(name) > MAX_NAME) { alert(`姓名不能超过 ${MAX_NAME} 个字。`); return; }
+  if (charLen(blessing) > MAX_BLESSING) { alert(`祝福语不能超过 ${MAX_BLESSING} 个字。`); return; }
+  if (charLen(note) > MAX_NOTE) { alert(`备注不能超过 ${MAX_NOTE} 个字。`); return; }
+
+  if (editingId) {
+    const target = records.find(r => r.id === editingId);
+    if (target) {
+      target.name = name;
+      target.blessing = blessing;
+      target.note = note;
+      target.boxId = box.id;
+      target.template = box.name;
+      target.W = box.W; target.H = box.H; target.D = box.D;
+    }
+  } else {
+    records.push({
+      id: nextId(),
+      name, blessing, note,
+      boxId: box.id,
+      template: box.name,
+      W: box.W, H: box.H, D: box.D,
+      date: today()
+    });
+  }
+
+  saveToStorage();
+  renderTable();
+  renderWall();
+  clearForm();
+  resetEditingState();
+}
+
+function editRecord(id) {
+  const target = records.find(r => r.id === id);
+  if (!target) return;
+  editingId = id;
+  currentBoxId = target.boxId || BOXES[0].id;
+  $("boxSelect").value = currentBoxId;
+  $("name").value = target.name || "";
+  $("blessing").value = target.blessing || "";
+  $("note").value = target.note || "";
+  $("saveBtn").textContent = "更新记录";
+  $("cancelBtn").hidden = false;
+  updateCounters();
+  renderBoxTabs();
+  syncDimInputs();
+  syncTextCfgPanel();
+  renderPreview2D();
+  build3DBox();
+  updateUnfoldImages();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function deleteRecord(id) {
+  if (!confirm("确定删除这条记录吗？")) return;
+  records = records.filter(r => r.id !== id);
+  if (editingId === id) {
+    resetEditingState();
+    clearForm();
+  }
+  saveToStorage();
+  renderTable();
+  renderWall();
+}
+
+function clearAllRecords() {
+  if (!records.length) return;
+  if (!confirm("确定清空全部记录吗？此操作不可撤销。")) return;
+  records = [];
+  resetEditingState();
+  clearForm();
+  saveToStorage();
+  renderTable();
+  renderWall();
+}
+
+function clearForm() {
+  $("name").value = "";
+  $("blessing").value = "";
+  $("note").value = "";
+  updateCounters();
+  renderPreview2D();
+  build3DBox();
+}
+
+function resetEditingState() {
+  editingId = null;
+  $("saveBtn").textContent = "添加记录";
+  $("cancelBtn").hidden = true;
+}
+
+/* ================= 导出 ================= */
+function exportRows() {
+  return records.map(r => ({
+    ID: r.id || "",
+    Name: r.name || "",
+    Blessing: r.blessing || "",
+    Template: r.template || "",
+    Width_mm: r.W || "",
+    Height_mm: r.H || "",
+    Depth_mm: r.D || "",
+    Date: r.date || "",
+    Note: r.note || ""
+  }));
+}
+
+function exportXlsx() {
+  if (!records.length) { alert("暂无记录可导出。"); return; }
+  const rows = exportRows();
+  const filename = `巧克力包装可变数据_${today()}.xlsx`;
+  if (window.XLSX) {
+    const headers = ["ID","Name","Blessing","Template","Width_mm","Height_mm","Depth_mm","Date","Note"];
+    const ws = XLSX.utils.json_to_sheet(rows, { header: headers });
+    ws["!cols"] = [
+      {wch:12},{wch:14},{wch:46},{wch:18},
+      {wch:10},{wch:10},{wch:10},{wch:12},{wch:22}
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "VariableData");
+    XLSX.writeFile(wb, filename);
+  } else {
+    alert("未检测到 Excel 导出库，将改为导出 CSV。");
+    exportCsv();
+  }
+}
+
+function csvEscape(v) { return `"${String(v ?? "").replace(/"/g, '""')}"`; }
+
+function exportCsv() {
+  if (!records.length) { alert("暂无记录可导出。"); return; }
+  const rows = exportRows();
+  const headers = ["ID","Name","Blessing","Template","Width_mm","Height_mm","Depth_mm","Date","Note"];
+  const csv = [
+    headers.join(","),
+    ...rows.map(r => headers.map(h => csvEscape(r[h])).join(","))
+  ].join("\r\n");
+  const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `巧克力包装可变数据_${today()}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ================= 刷新所有视觉 ================= */
+function refreshAllVisuals() {
+  renderPreview2D();
+  build3DBox();
+  renderBoxTabs();
+  renderWall();
+}
+
+/* ================= 本地默认图片探测 ================= */
+function tryLoadLocalImage(slot, index) {
+  return new Promise(resolve => {
+    const candidates = [
+      slot.defaultFile,
+      slot.defaultFile.replace(".jpg", ".png"),
+      `assets/designs/0${index}.jpg`,
+      `assets/designs/0${index}.png`,
+      `assets/designs/${index}.jpg`,
+      `assets/designs/${index}.png`
+    ];
+    let i = 0;
+    const tryNext = () => {
+      if (i >= candidates.length) return resolve(false);
+      const src = candidates[i++];
+      const img = new Image();
+      img.onload = () => {
+        imageURLs[slot.id] = src;
+        resolve(true);
+      };
+      img.onerror = tryNext;
+      img.src = src;
+    };
+    tryNext();
+  });
+}
+
+async function loadImagesOnStart() {
+  let hasDBImages = false;
+  for (const slot of SLOTS) {
+    const dataUrl = await dbGet(slot.id);
+    if (dataUrl) {
+      imageURLs[slot.id] = dataUrl;
+      hasDBImages = true;
+    }
+  }
+
+  if (!hasDBImages) {
+    for (let i = 0; i < SLOTS.length; i++) {
+      await tryLoadLocalImage(SLOTS[i], i + 1);
+    }
+  }
+}
+
+/* ================= 初始化 ================= */
+async function init() {
+  loadCfg();
+
+  /* 盒子下拉 */
+  const sel = $("boxSelect");
+  sel.innerHTML = BOXES.map(b => `<option value="${b.id}">${b.name}（${b.W}×${b.H}×${b.D}mm）</option>`).join("");
+  sel.value = currentBoxId;
+
+  /* 先渲染骨架 */
+  renderBoxTabs();
+  syncDimInputs();
+  syncTextCfgPanel();
+  bindTextCfgPanel();
+  bindDimInputs();
+  bindStageDrag();
+  bindBatchUpload();
+  renderMapGrid();
+  updateCounters();
+  renderTable();
+  renderWall();
+
+  /* 载入图片 */
+  await loadImagesOnStart();
+
+  /* 图片就绪后刷新 */
+  renderMapGrid();
+  renderBoxTabs();
+  updateUnfoldImages();
+  refreshAllVisuals();
+
+  /* 事件 */
+  sel.addEventListener("change", () => {
+    currentBoxId = sel.value;
+    renderBoxTabs();
+    syncDimInputs();
+    syncTextCfgPanel();
+    syncCropPanel();
+    updateUnfoldImages();
+    refreshAllVisuals();
+  });
+
+  ["name", "blessing", "note"].forEach(id => {
+    $(id).addEventListener("input", () => {
+      if (id === "name") enforceMax($("name"), MAX_NAME);
+      if (id === "blessing") enforceMax($("blessing"), MAX_BLESSING);
+      if (id === "note") enforceMax($("note"), MAX_NOTE);
+      updateCounters();
+      renderPreview2D();
+      build3DBox();
+    });
+  });
+
+  $("saveBtn").addEventListener("click", saveRecord);
+  $("cancelBtn").addEventListener("click", () => { resetEditingState(); clearForm(); });
+  $("clearFormBtn").addEventListener("click", () => {
+    clearForm();
+    if (editingId) resetEditingState();
+  });
+
+  $("recordTbody").addEventListener("click", e => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const { action, id } = btn.dataset;
+    if (action === "edit") editRecord(id);
+    if (action === "delete") deleteRecord(id);
+  });
+
+  $("exportXlsxBtn").addEventListener("click", exportXlsx);
+  $("exportCsvBtn").addEventListener("click", exportCsv);
+  $("clearAllBtn").addEventListener("click", clearAllRecords);
+}
+
+function syncCropPanel() {
+  const box = BOX_MAP[currentBoxId] || BOXES[0];
+  document.querySelectorAll(".map-card").forEach((card, idx) => {
+    if (BOXES[idx].id !== box.id) return;
+    const frontWrap = card.querySelector('[data-crop="front"]');
+    const backWrap = card.querySelector('[data-crop="back"]');
+    buildCropEditor(frontWrap, box, "frontCrop");
+    buildCropEditor(backWrap, box, "backCrop");
+  });
+}
+
+init();
+</script><script>
+(function () {
+  const exEl = (id) => document.getElementById(id);
+  const MM_PER_INCH = 25.4;
+  const EX_IMG_CACHE = new Map();
+
+  function exSanitize(s) {
+    return String(s || "未命名").replace(/[\\/:*?"<>|]/g, "_").trim();
+  }
+  function exOrientation(w, h) {
+    return w >= h ? "landscape" : "portrait";
+  }
+
+  function exLoadImage(src) {
+    if (!src) return Promise.resolve(null);
+    if (EX_IMG_CACHE.has(src)) return EX_IMG_CACHE.get(src);
+
+    const p = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+    EX_IMG_CACHE.set(src, p);
+    return p;
+  }
+
+  async function exGetSlotImage(slotId) {
+    return exLoadImage(getSlotURL(slotId));
+  }
+
+  function exCanvasToBlob(canvas, mime, quality) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error("Canvas 导出失败"))),
+        mime,
+        quality
+      );
+    });
+  }
+
+  function exDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  function exWrapText(ctx, text, maxWidth) {
+    const lines = [];
+
+    String(text || "").split(/\r?\n/).forEach((para) => {
+      if (!para) {
+        lines.push("");
+        return;
+      }
+
+      const tokens =
+        para.match(/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*|\s+|[\s\S]/g) || [];
+
+      let line = "";
+      tokens.forEach((tk) => {
+        if (tk === "\n") return;
+        const test = line + tk;
+
+        if (line && ctx.measureText(test).width > maxWidth) {
+          lines.push(line.replace(/\s+$/, ""));
+          line = /^\s+$/.test(tk) ? "" : tk;
+        } else {
+          line = test;
+        }
+      });
+
+      lines.push(line.replace(/\s+$/, ""));
+    });
+
+    return lines.length ? lines : [""];
+  }
+
+  function exDrawTextBlock(ctx, text, cfg, faceLeft, faceTop, faceW, faceH, opt) {
+    opt = opt || {};
+    const weight = cfg.weight || opt.weight || 400;
+    const lineHeight = opt.lineHeight || 1.5;
+    const baseFont = Math.max(1, (cfg.size / 100) * faceW);
+    const maxWidth = Math.max(8, (cfg.width / 100) * faceW);
+    const align = cfg.align || "left";
+
+    let x;
+    if (align === "center") {
+      x = faceLeft + ((cfg.left + cfg.width / 2) / 100) * faceW;
+    } else if (align === "right") {
+      x = faceLeft + ((cfg.left + cfg.width) / 100) * faceW;
+    } else {
+      x = faceLeft + (cfg.left / 100) * faceW;
+    }
+
+    const y = faceTop + (cfg.top / 100) * faceH;
+    const maxHeightRatio =
+      opt.maxHeightRatio || Math.max(0.08, (100 - cfg.top - 1.5) / 100);
+    const maxHeight = maxHeightRatio * faceH;
+
+    ctx.save();
+    ctx.fillStyle = cfg.color || "#000";
+    ctx.textAlign = align;
+    ctx.textBaseline = "top";
+
+    let fs = baseFont;
+    let lines = [];
+
+    for (let i = 0; i < 45; i++) {
+      ctx.font = `${weight} ${fs}px "Microsoft YaHei","PingFang SC","Noto Sans SC","SimHei",sans-serif`;
+      lines = exWrapText(ctx, text, maxWidth);
+      const totalH = lines.length * fs * lineHeight;
+
+      if (totalH <= maxHeight || fs <= baseFont * 0.48) break;
+      fs *= 0.94;
+    }
+
+    ctx.font = `${weight} ${fs}px "Microsoft YaHei","PingFang SC","Noto Sans SC","SimHei",sans-serif`;
+
+    lines.forEach((line, idx) => {
+      if (line) ctx.fillText(line, x, y + idx * fs * lineHeight);
+    });
+
+    ctx.restore();
+  }
+
+  async function exBuildFaceCanvas(box, crop, slotId, name, blessing, dpi, bleedMm) {
+    const img = await exGetSlotImage(slotId);
+    const bw = bleedMm ? bleedMm : 0;
+
+    const totalWmm = box.W + bw * 2;
+    const totalHmm = box.H + bw * 2;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round((totalWmm * dpi) / MM_PER_INCH));
+    canvas.height = Math.max(1, Math.round((totalHmm * dpi) / MM_PER_INCH));
+
+    const ctx = canvas.getContext("2d");
+
+    let faceLeft, faceTop, faceWpx, faceHpx;
+
+    if (img) {
+      let ex = crop.x;
+      let ey = crop.y;
+      let ew = crop.w;
+      let eh = crop.h;
+
+      if (bw > 0) {
+        const dx = (bw / box.W) * crop.w;
+        const dy = (bw / box.H) * crop.h;
+        const ex2 = Math.min(100, crop.x + crop.w + dx);
+        const ey2 = Math.min(100, crop.y + crop.h + dy);
+
+        ex = Math.max(0, crop.x - dx);
+        ey = Math.max(0, crop.y - dy);
+        ew = ex2 - ex;
+        eh = ey2 - ey;
+      }
+
+      ew = Math.max(0.01, ew);
+      eh = Math.max(0.01, eh);
+
+      const sx = (img.naturalWidth * ex) / 100;
+      const sy = (img.naturalHeight * ey) / 100;
+      const sw = (img.naturalWidth * ew) / 100;
+      const sh = (img.naturalHeight * eh) / 100;
+
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+      const scaleX = canvas.width / ew;
+      const scaleY = canvas.height / eh;
+
+      faceLeft = (crop.x - ex) * scaleX;
+      faceTop = (crop.y - ey) * scaleY;
+      faceWpx = crop.w * scaleX;
+      faceHpx = crop.h * scaleY;
+    } else {
+      const g = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      g.addColorStop(0, box.sideColors.right);
+      g.addColorStop(1, box.sideColors.left);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const bleedPx = (bw * dpi) / MM_PER_INCH;
+      faceLeft = bleedPx;
+      faceTop = bleedPx;
+      faceWpx = (box.W * dpi) / MM_PER_INCH;
+      faceHpx = (box.H * dpi) / MM_PER_INCH;
+    }
+
+    const nc = box.textCfg.name;
+    const bc = box.textCfg.bless;
+
+    const nameMaxH = Math.max(0.06, (bc.top - nc.top - 1) / 100);
+
+    exDrawTextBlock(ctx, name, nc, faceLeft, faceTop, faceWpx, faceHpx, {
+      weight: nc.weight || 700,
+      lineHeight: 1.15,
+      maxHeightRatio: nameMaxH
+    });
+
+    exDrawTextBlock(ctx, blessing, bc, faceLeft, faceTop, faceWpx, faceHpx, {
+      weight: 400,
+      lineHeight: 1.65,
+      maxHeightRatio: Math.max(0.08, (100 - bc.top - 1.5) / 100)
+    });
+
+    return { canvas, pageWmm: totalWmm, pageHmm: totalHmm };
+  }
+
+  async function exBuildUnfoldCanvas(box, name, blessing) {
+    const img = await exGetSlotImage(box.frontSlot);
+
+    if (!img) {
+      throw new Error("当前盒子的正面展开图未载入，无法导出展开图叠加版本");
+    }
+
+    const maxSide = 5000;
+    const scale = Math.min(
+      1,
+      maxSide / Math.max(img.naturalWidth, img.naturalHeight)
+    );
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    const crop = box.frontCrop;
+    const faceLeft = (canvas.width * crop.x) / 100;
+    const faceWpx = (canvas.width * crop.w) / 100;
+    const faceTop = (canvas.height * crop.y) / 100;
+    const faceHpx = (canvas.height * crop.h) / 100;
+
+    const nc = box.textCfg.name;
+    const bc = box.textCfg.bless;
+
+    exDrawTextBlock(ctx, name, nc, faceLeft, faceTop, faceWpx, faceHpx, {
+      weight: nc.weight || 700,
+      lineHeight: 1.15,
+      maxHeightRatio: Math.max(0.06, (bc.top - nc.top - 1) / 100)
+    });
+
+    exDrawTextBlock(ctx, blessing, bc, faceLeft, faceTop, faceWpx, faceHpx, {
+      weight: 400,
+      lineHeight: 1.65,
+      maxHeightRatio: Math.max(0.08, (100 - bc.top - 1.5) / 100)
+    });
+
+    return { canvas };
+  }
+
+  async function exSavePdf(pages, filename) {
+    if (!(window.jspdf && window.jspdf.jsPDF)) {
+      throw new Error("jsPDF 未加载，请检查网络");
+    }
+
+    const { jsPDF } = window.jspdf;
+    const first = pages[0];
+
+    const pdf = new jsPDF({
+      unit: "mm",
+      format: [first.w, first.h],
+      orientation: exOrientation(first.w, first.h),
+      compress: true
+    });
+
+    for (let i = 0; i < pages.length; i++) {
+      const p = pages[i];
+
+      if (i > 0) {
+        pdf.addPage([p.w, p.h], exOrientation(p.w, p.h));
+      }
+
+      const data = p.canvas.toDataURL("image/png");
+      pdf.addImage(data, "PNG", 0, 0, p.w, p.h, undefined, "FAST");
+
+      p.canvas.width = 0;
+      p.canvas.height = 0;
+
+      await new Promise((r) => setTimeout(r, 0));
+    }
+
+    const blob = pdf.output("blob");
+    exDownload(blob, filename);
+  }
+
+  async function exExportCurrent(dpi, format, includeBack, bleed) {
+    const box = BOX_MAP[currentBoxId] || BOXES[0];
+    const name = exEl("name").value.trim() || "张小明";
+    const blessing =
+      exEl("blessing").value.trim() || "愿你所求皆如愿，所行化坦途。";
+
+    const faces = [
+      { label: "正面", crop: box.frontCrop, slot: box.frontSlot }
+    ];
+
+    if (includeBack && box.backSlot) {
+      faces.push({ label: "背面", crop: box.backCrop, slot: box.backSlot });
+    }
+
+    const pages = [];
+
+    for (const f of faces) {
+      const { canvas, pageWmm, pageHmm } = await exBuildFaceCanvas(
+        box,
+        f.crop,
+        f.slot,
+        name,
+        blessing,
+        dpi,
+        bleed
+      );
+      pages.push({ canvas, w: pageWmm, h: pageHmm, label: f.label });
+    }
+
+    const base = `${box.short}_${exSanitize(name)}_${box.W}x${box.H}x${box.D}mm_${dpi}dpi${
+      bleed ? "_出血3mm" : ""
+    }`;
+
+    if (format === "pdf") {
+      await exSavePdf(pages, `${base}.pdf`);
+    } else {
+      const ext = format === "png" ? "png" : "jpg";
+      const mime = format === "png" ? "image/png" : "image/jpeg";
+
+      for (const p of pages) {
+        const blob = await exCanvasToBlob(p.canvas, mime, 0.95);
+        exDownload(blob, `${base}_${p.label}.${ext}`);
+        p.canvas.width = 0;
+        p.canvas.height = 0;
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    }
+  }
+
+  async function exExportUnfold(dpi, format) {
+    const box = BOX_MAP[currentBoxId] || BOXES[0];
+    const name = exEl("name").value.trim() || "张小明";
+    const blessing =
+      exEl("blessing").value.trim() || "愿你所求皆如愿，所行化坦途。";
+
+    const { canvas } = await exBuildUnfoldCanvas(box, name, blessing);
+    const base = `展开图叠加_${box.short}_${exSanitize(name)}`;
+
+    if (format === "pdf") {
+      const pageW = (canvas.width / dpi) * MM_PER_INCH;
+      const pageH = (canvas.height / dpi) * MM_PER_INCH;
+      await exSavePdf([{ canvas, w: pageW, h: pageH }], `${base}.pdf`);
+    } else {
+      const ext = format === "png" ? "png" : "jpg";
+      const mime = format === "png" ? "image/png" : "image/jpeg";
+      const blob = await exCanvasToBlob(canvas, mime, 0.95);
+      exDownload(blob, `${base}.${ext}`);
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+
+  async function exExportBatch(dpi, format, includeBack, bleed, onProgress) {
+    if (!records.length) {
+      throw new Error("暂无记录，请先添加记录");
+    }
+
+    const tasks = [];
+
+    records.forEach((r) => {
+      const box = BOX_MAP[r.boxId] || BOXES[0];
+      tasks.push({
+        r,
+        box,
+        face: "正面",
+        crop: box.frontCrop,
+        slot: box.frontSlot
+      });
+
+      if (includeBack && box.backSlot) {
+        tasks.push({
+          r,
+          box,
+          face: "背面",
+          crop: box.backCrop,
+          slot: box.backSlot
+        });
+      }
+    });
+
+    let processed = 0;
+
+    if (format === "pdf") {
+      if (!(window.jspdf && window.jspdf.jsPDF)) {
+        throw new Error("jsPDF 未加载，请检查网络");
+      }
+
+      const { jsPDF } = window.jspdf;
+      let pdf = null;
+
+      for (const t of tasks) {
+        const { canvas, pageWmm, pageHmm } = await exBuildFaceCanvas(
+          t.box,
+          t.crop,
+          t.slot,
+          t.r.name || "",
+          t.r.blessing || "",
+          dpi,
+          bleed
+        );
+
+        if (!pdf) {
+          pdf = new jsPDF({
+            unit: "mm",
+            format: [pageWmm, pageHmm],
+            orientation: exOrientation(pageWmm, pageHmm),
+            compress: true
+          });
+        } else {
+          pdf.addPage(
+            [pageWmm, pageHmm],
+            exOrientation(pageWmm, pageHmm)
+          );
+        }
+
+        const data = canvas.toDataURL("image/png");
+        pdf.addImage(data, "PNG", 0, 0, pageWmm, pageHmm, undefined, "FAST");
+
+        canvas.width = 0;
+        canvas.height = 0;
+
+        processed++;
+        if (onProgress) onProgress(processed, tasks.length);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+
+      const blob = pdf.output("blob");
+      exDownload(
+        blob,
+        `巧克力包装批量_${today()}_${dpi}dpi${bleed ? "_出血3mm" : ""}.pdf`
+      );
+      return;
+    }
+
+    const ext = format === "png" ? "png" : "jpg";
+    const mime = format === "png" ? "image/png" : "image/jpeg";
+
+    if (window.JSZip) {
+      const zip = new JSZip();
+
+      for (const t of tasks) {
+        const { canvas } = await exBuildFaceCanvas(
+          t.box,
+          t.crop,
+          t.slot,
+          t.r.name || "",
+          t.r.blessing || "",
+          dpi,
+          bleed
+        );
+
+        const blob = await exCanvasToBlob(canvas, mime, 0.95);
+        const fname = `${t.r.id}_${exSanitize(t.r.name)}_${t.box.short}_${t.face}.${ext}`;
+        zip.file(fname, blob);
+
+        canvas.width = 0;
+        canvas.height = 0;
+
+        processed++;
+        if (onProgress) onProgress(processed, tasks.length);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+
+      const zipBlob = await zip.generateAsync({ type: "blob" });
+      exDownload(zipBlob, `巧克力包装批量_${today()}_${dpi}dpi.zip`);
+    } else {
+      for (const t of tasks) {
+        const { canvas } = await exBuildFaceCanvas(
+          t.box,
+          t.crop,
+          t.slot,
+          t.r.name || "",
+          t.r.blessing || "",
+          dpi,
+          bleed
+        );
+
+        const blob = await exCanvasToBlob(canvas, mime, 0.95);
+        const fname = `${t.r.id}_${exSanitize(t.r.name)}_${t.box.short}_${t.face}.${ext}`;
+        exDownload(blob, fname);
+
+        canvas.width = 0;
+        canvas.height = 0;
+
+        processed++;
+        if (onProgress) onProgress(processed, tasks.length);
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+  }
+
+  async function exRun() {
+    const scope = exEl("exScope").value;
+    const format = exEl("exFormat").value;
+    const dpi = parseInt(exEl("exDpi").value, 10);
+    const includeBack = exEl("exBack").checked;
+    const bleed = exEl("exBleed").checked ? 3 : 0;
+
+    const btn = exEl("exRunBtn");
+    const oldText = btn.textContent;
+
+    btn.disabled = true;
+    btn.textContent = "导出中…";
+
+    try {
+      if (scope === "face") {
+        await exExportCurrent(dpi, format, includeBack, bleed);
+      } else if (scope === "unfold") {
+        await exExportUnfold(dpi, format);
+      } else {
+        await exExportBatch(
+          dpi,
+          format,
+          includeBack,
+          bleed,
+          (done, total) => {
+            btn.textContent = `导出中 ${done}/${total}`;
+          }
+        );
+      }
+    } catch (err) {
+      console.error(err);
+      alert(
+        "导出失败：" +
+          (err && err.message ? err.message : err) +
+          "\n如果使用的是本地 assets 图片，请改用网页“批量上传9张图”后再导出，或通过本地服务器打开网页，避免浏览器画布跨域限制。"
+      );
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
+  }
+
+  exEl("exRunBtn").addEventListener("click", exRun);
+
+  exEl("exScope").addEventListener("change", () => {
+    const v = exEl("exScope").value;
+    exEl("exRunBtn").textContent =
+      v === "batch" ? "批量导出全部记录" : "导出当前成品";
+
+    if (v === "unfold") {
+      exEl("exTip").textContent =
+        "原展开图叠加：保留原图刀线与周边版面，仅在当前盒面裁剪区域内叠加姓名/祝福语。PDF 页面尺寸按选定 DPI 将图像像素换算为毫米。";
+    } else if (v === "batch") {
+      exEl("exTip").textContent =
+        "批量导出：将全部已保存记录逐条生成包装文件；PDF 自动合并为多页文件，PNG/JPG 打包为 ZIP。勾选“包含背面”时每款生成正反两页。";
+    } else {
+      exEl("exTip").textContent =
+        "当前盒面导出：按当前 6 款盒子的尺寸、裁剪区域与文字层配置生成可打印文件。PDF 以毫米为单位，支持 3mm 出血。";
+    }
+  });
+})();
+</script>
+</body>
+</html>
